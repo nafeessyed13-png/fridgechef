@@ -25,27 +25,37 @@ async function callModel(prompt) {
   if (process.env.GEMINI_API_KEY) {
     const models = process.env.GEMINI_MODEL
       ? [process.env.GEMINI_MODEL]
-      : ['gemini-3.8-flash', 'gemini-3.6-flash'];
-    let lastErr;
+      : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.8-flash-lite', 'gemini-3.6-flash-lite'];
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const deadline = Date.now() + 25000;
+    let lastErr = { status: 503, detail: 'No Gemini model available.' };
     for (const m of models) {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 }
-        })
-      });
-      if (r.ok) {
-        const d = await r.json();
-        const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
-        return parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (Date.now() > deadline) throw lastErr;
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 }
+          })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+          const text = parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
+          if (text) return text;
+          lastErr = { status: 502, detail: 'Empty answer from ' + m };
+          break;
+        }
+        let detail = '';
+        try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
+        console.error('Gemini error', m, r.status, detail);
+        lastErr = { status: r.status, detail };
+        if (r.status === 400 || r.status === 401 || r.status === 403) throw lastErr; // key or request problem: other models will not help
+        if (r.status === 404) break; // model does not exist: go to the next one
+        if (attempt === 0) await sleep(800); // busy (429/500/503): retry once, then next model
       }
-      let detail = '';
-      try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
-      console.error('Gemini error', m, r.status, detail);
-      lastErr = { status: r.status, detail };
-      if (r.status !== 404) break; // only try the next model if this one does not exist
     }
     throw lastErr;
   }
