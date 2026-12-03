@@ -25,21 +25,33 @@ async function callModel(prompt) {
   if (process.env.GEMINI_API_KEY) {
     const models = process.env.GEMINI_MODEL
       ? [process.env.GEMINI_MODEL]
-      : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.8-flash-lite', 'gemini-3.6-flash-lite'];
+      : ['gemini-3.8-flash-lite', 'gemini-3.6-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const deadline = Date.now() + 25000;
+    const deadline = Date.now() + 40000;
     let lastErr = { status: 503, detail: 'No Gemini model available.' };
     for (const m of models) {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (Date.now() > deadline) throw lastErr;
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 }
-          })
-        });
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 12000);
+        let r;
+        try {
+          r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+            method: 'POST',
+            signal: ctl.signal,
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 }
+            })
+          });
+        } catch (e) {
+          lastErr = { status: 504, detail: m + ' took too long' };
+          console.error('Gemini timeout', m);
+          break; // too slow: go to the next model
+        } finally {
+          clearTimeout(timer);
+        }
         if (r.ok) {
           const d = await r.json();
           const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];

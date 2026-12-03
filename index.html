@@ -220,7 +220,8 @@ $('go').onclick=async()=>{
   const iv=setInterval(()=>btn.textContent=LOAD[++k%LOAD.length],1400);
   try{
     const r=await fetch('/api/chef',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ingredients:ings,chef,twist})});
-    const d=await r.json();
+    const txt=await r.text();let d;
+    try{d=JSON.parse(txt)}catch(e){throw new Error('The kitchen took too long. Please try again in a few seconds.')}
     if(!r.ok)throw new Error(d.error||'Something went wrong.');
     last=d;last._chef=chef;last._twist=twist;show(d);
   }catch(e){$('err').textContent=e.message}
