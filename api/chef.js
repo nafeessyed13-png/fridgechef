@@ -19,6 +19,56 @@ const TWISTS = {
   kids: 'kid-approved: mild, fun, not spicy'
 };
 
+
+// Calls Gemini (free tier) if GEMINI_API_KEY is set, otherwise Anthropic.
+async function callModel(prompt) {
+  if (process.env.GEMINI_API_KEY) {
+    const models = process.env.GEMINI_MODEL
+      ? [process.env.GEMINI_MODEL]
+      : ['gemini-3.8-flash', 'gemini-3.6-flash'];
+    let lastErr;
+    for (const m of models) {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 }
+        })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+        return parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
+      }
+      let detail = '';
+      try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
+      console.error('Gemini error', m, r.status, detail);
+      lastErr = { status: r.status, detail };
+      if (r.status !== 404) break; // only try the next model if this one does not exist
+    }
+    throw lastErr;
+  }
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': process.env.ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 1600, messages: [{ role: 'user', content: prompt }] })
+  });
+  if (!r.ok) {
+    let detail = '';
+    try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
+    console.error('Anthropic error', r.status, detail);
+    throw { status: r.status, detail };
+  }
+  const data = await r.json();
+  return (data.content && data.content[0] && data.content[0].text) || '';
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const body = req.body || {};
@@ -34,7 +84,9 @@ export default async function handler(req, res) {
   if (!CHEFS[chef]) chef = 'inferno';
   if (!(twist in TWISTS)) twist = '';
 
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Server is missing its API key.' });
+  if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+    return res.status(500).json({ error: 'Server is missing its API key (set GEMINI_API_KEY or ANTHROPIC_API_KEY).' });
+  }
 
   const prompt = `You are a cooking game. Voice of the chef: ${CHEFS[chef]}
 Constraint: ${TWISTS[twist]}.
@@ -59,27 +111,7 @@ Otherwise return:
 Rules: 4 to 7 steps, each under 220 characters; "seconds" is the wait/cook time in seconds for steps that need a timer, otherwise 0. Salt, pepper, cooking oil and water need not be listed. At most 3 ingredients with "have": false. Use only the player's ingredients plus those. Safe food handling: cook meat and eggs fully.`;
 
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify({
-        model: 'claude-haiku-5-5',
-        max_tokens: 1600,
-        messages: [{ role: 'user', content: prompt }]
-      })
-    });
-    if (!r.ok) {
-      let detail = '';
-      try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
-      console.error('Anthropic error', r.status, detail);
-      return res.status(502).json({ error: 'The kitchen is busy (AI error ' + r.status + '). ' + String(detail).slice(0, 160) });
-    }
-    const data = await r.json();
-    const raw = (data.content && data.content[0] && data.content[0].text) || '';
+    const raw = await callModel(prompt);
     const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
     if (j.notFood) return res.status(422).json({ error: String(j.message || 'Please enter real food ingredients.').slice(0, 200) });
@@ -105,6 +137,7 @@ Rules: 4 to 7 steps, each under 220 characters; "seconds" is the wait/cook time 
     if (!out.dishName || out.steps.length < 2) throw new Error('bad shape');
     return res.status(200).json(out);
   } catch (e) {
+    if (e && e.status) return res.status(502).json({ error: 'The kitchen is busy (AI error ' + e.status + '). ' + String(e.detail || '').slice(0, 160) });
     return res.status(500).json({ error: 'The chef dropped the plate. Try again.' });
   }
 }

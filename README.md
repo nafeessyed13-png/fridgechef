@@ -10,7 +10,10 @@ downloadable share card, Post on X button.
 
 1. Put this folder in a GitHub repo (or run `npx vercel` in it).
 2. Import the repo at vercel.com/new.
-3. Add environment variable `ANTHROPIC_API_KEY` (from console.anthropic.com).
+3. Add ONE environment variable:
+   - **Free:** `GEMINI_API_KEY` (create a key at aistudio.google.com, no credit card). Optional `GEMINI_MODEL` to pick a model.
+   - Or paid: `ANTHROPIC_API_KEY` (console.anthropic.com).
+   If both are set, Gemini is used.
 4. Deploy and send the `.vercel.app` link to Frank.
 
 Tip: set a monthly spend limit on the API key so a viral post cannot surprise you.
