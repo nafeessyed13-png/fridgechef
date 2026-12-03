@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fridge Chef - Your fridge gets a score. Then a recipe.</title>
+<meta name="description" content="Tell an AI chef what's in your fridge. Get a Fridge Score, a roast, and a recipe. Level up as you cook.">
+<style>
+  :root{--bg:#120f0d;--card:#1d1814;--line:#322a23;--text:#f4ede6;--mute:#9a8f84;--fire:#ff6b35;--gold:#ffc857;--green:#6fd08c;}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#2a1b12,var(--bg));color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .logo{font-size:28px;font-weight:800;letter-spacing:-.02em}.logo span{color:var(--fire)}
+  .player{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;min-width:210px}
+  .player .row{display:flex;justify-content:space-between;gap:10px}
+  .bar{height:6px;background:var(--line);border-radius:6px;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--fire),var(--gold));width:0;transition:width .6s}
+  h2{font-size:15px;margin:26px 0 10px;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+  .tag{color:var(--mute);margin:6px 0 0}
+  .daily{margin-top:18px;background:linear-gradient(135deg,#3a1f12,#2a1a12);border:1px solid #5a3420;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .daily b{color:var(--gold)}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .box input{flex:1;min-width:140px;background:transparent;border:0;color:var(--text);font:inherit;padding:6px;outline:none}
+  .chip{background:#2c2219;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+  .chip button{background:none;border:0;color:var(--mute);cursor:pointer;padding:0;font-size:15px}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .quick button{background:transparent;border:1px dashed var(--line);color:var(--mute);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer}
+  .quick button:hover{border-color:var(--fire);color:var(--text)}
+  .chefs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .chefbtn{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;text-align:left;color:var(--text);cursor:pointer;font:inherit}
+  .chefbtn .e{font-size:26px}.chefbtn b{display:block}.chefbtn small{color:var(--mute)}
+  .chefbtn.on{border-color:var(--fire);background:#2a1a12}
+  .twistrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;flex:1;min-width:180px}
+  .btn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}
+  .btn:hover{border-color:var(--fire)}
+  .go{width:100%;margin-top:22px;background:linear-gradient(90deg,var(--fire),#ff8f3f);color:#1a0d05;border:0;border-radius:12px;padding:15px;font:800 18px inherit;cursor:pointer}
+  .go:disabled{opacity:.7;cursor:wait}
+  .err{color:#ff8a8a;min-height:20px;margin-top:10px;font-size:14px}
+  .res{margin-top:28px;display:none}
+  .score{display:flex;gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .ring{--p:0;width:92px;height:92px;border-radius:50%;background:conic-gradient(var(--fire) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center;flex:none;transition:--p 1s}
+  .ring div{width:72px;height:72px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:26px;font-weight:800}
+  .score small{color:var(--mute);display:block}
+  .roast{font-style:italic;margin:4px 0 0}
+  .dish{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .dish h3{margin:0;font-size:24px;letter-spacing:-.01em}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .pill{background:#2c2219;border-radius:999px;padding:3px 10px;font-size:13px;color:var(--gold)}
+  .wild{background:#1f2a1f;border:1px solid #2f4a33;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+  ul.ing{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px}
+  ul.ing li{font-size:15px}.need{color:var(--gold)}
+  ol.steps{padding:0;list-style:none;counter-reset:s;margin:10px 0}
+  ol.steps li{counter-increment:s;background:#17120f;border:1px solid var(--line);border-radius:10px;padding:12px 12px 12px 46px;margin-bottom:8px;position:relative}
+  ol.steps li::before{content:counter(s);position:absolute;left:12px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--fire);color:#1a0d05;font-weight:800;display:grid;place-items:center;font-size:13px}
+  ol.steps li.done{opacity:.45}
+  .stepbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .stepbtns button{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
+  .quote{font-size:18px;margin:14px 0 0;color:var(--gold)}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .acts .btn.primary{background:var(--green);color:#0b1a10;border:0;font-weight:700}
+  #ad-slot{margin-top:22px}#ad-slot:empty{display:none}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:var(--gold);color:#1a1206;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.35s;z-index:9;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .badge{background:#2c2219;border-radius:8px;padding:2px 8px;font-size:12px}
+  footer{margin-top:40px;color:var(--mute);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo">Fridge<span>Chef</span></div>
+      <p class="tag">Your fridge gets a score. Then a recipe.</p>
+    </div>
+    <div class="player" id="player">
+      <div class="row"><b id="lvl">Kitchen Newbie</b><span id="xp">0 XP</span></div>
+      <div class="bar"><i id="xpbar"></i></div>
+      <div class="row" style="margin-top:6px;color:var(--mute)"><span id="cooked">0 dishes</span><span id="streak">0 day streak</span></div>
+      <div class="badges" id="badges"></div>
+    </div>
+  </header>
+
+  <div class="daily" id="daily"></div>
+
+  <h2>1. What's in your fridge?</h2>
+  <div class="box" id="box"><input id="inp" placeholder="Type an ingredient, press Enter" maxlength="40"></div>
+  <div class="quick" id="quick"></div>
+
+  <h2>2. Pick your chef</h2>
+  <div class="chefs" id="chefs"></div>
+
+  <h2>3. Add a twist (optional)</h2>
+  <div class="twistrow">
+    <select id="twist"></select>
+    <button class="btn" id="spin">Spin the wheel</button>
+  </div>
+
+  <button class="go" id="go">Judge my fridge</button>
+  <div class="err" id="err"></div>
+
+  <div class="res" id="res">
+    <div class="score">
+      <div class="ring" id="ring"><div id="scoreNum">0</div></div>
+      <div><small>FRIDGE SCORE</small><b id="chefName"></b><p class="roast" id="roast"></p></div>
+    </div>
+    <div class="dish">
+      <h3 id="dishName"></h3>
+      <div class="tag" id="dishTag"></div>
+      <div class="meta" id="meta"></div>
+      <div class="wild" id="wild"></div>
+      <h2 style="margin-top:14px">Ingredients</h2>
+      <ul class="ing" id="ing"></ul>
+      <h2>Cook it</h2>
+      <ol class="steps" id="steps"></ol>
+      <p style="margin:0;color:var(--mute);font-size:14px"><b>Plating:</b> <span id="plating"></span></p>
+      <p class="quote" id="quote"></p>
+      <div class="acts">
+        <button class="btn primary" id="cookedBtn">I cooked it! (+XP)</button>
+        <button class="btn" id="cardBtn">Download share card</button>
+        <a class="btn" id="xBtn" target="_blank" rel="noopener" style="text-decoration:none">Post on X</a>
+      </div>
+    </div>
+    <!-- Sponsored slot: Adgentek ad renders here after integration -->
+    <div id="ad-slot"></div>
+  </div>
+
+  <footer>AI-generated recipes can be wrong. Check allergens and cook meat fully. Made for fun.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+
+const CHEFS=[
+  {id:'inferno',e:'🔥',n:'Chef Inferno',d:'Loud, dramatic, passionate'},
+  {id:'nana',e:'👵',n:'Nana Rose',d:'Sweet, guilt-trips you to eat more'},
+  {id:'bot',e:'🤖',n:'Chef Bot 3000',d:'Deadpan, calculates everything'},
+  {id:'etoile',e:'🎩',n:'Monsieur Étoile',d:'Snobby fine-dining energy'}
+];
+const TWISTS=[
+  ['','No twist'],['15min','Ready in 15 minutes'],['onepan','One pan only'],['nostove','No stove allowed'],
+  ['broke','Broke student budget'],['fancy','Fancy restaurant mode'],['date','Date night'],
+  ['protein','High protein'],['kids','Kid-approved']
+];
+const QUICK=['egg','rice','onion','tomato','cheese','chicken','pasta','potato','bread','garlic','yogurt','spinach'];
+const LEVELS=[[0,'Kitchen Newbie'],[100,'Line Cook'],[300,'Sous Chef'],[700,'Head Chef'],[1500,'Kitchen Legend']];
+
+let ings=[],chef='inferno',twist='',last=null,timer=null;
+
+/* ---------- player progress ---------- */
+const KEY='fridgechef_v1';
+const fresh=()=>({xp:0,cooked:0,streak:0,last:'',badges:[]});
+function load(){try{return Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return fresh()}}
+function save(p){try{localStorage.setItem(KEY,JSON.stringify(p))}catch(e){}}
+function levelOf(xp){let i=0;LEVELS.forEach((l,k)=>{if(xp>=l[0])i=k});return i}
+function drawPlayer(){
+  const p=load(),i=levelOf(p.xp),cur=LEVELS[i][0],nxt=LEVELS[i+1]?LEVELS[i+1][0]:null;
+  $('lvl').textContent=LEVELS[i][1];$('xp').textContent=p.xp+' XP';
+  $('xpbar').style.width=(nxt?Math.min(100,(p.xp-cur)/(nxt-cur)*100):100)+'%';
+  $('cooked').textContent=p.cooked+(p.cooked===1?' dish':' dishes');
+  $('streak').textContent=p.streak+' day streak';
+  const b=$('badges');b.innerHTML='';p.badges.forEach(x=>b.append(el('span','badge',x)));
+}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200)}
+
+/* ---------- setup UI ---------- */
+function drawChips(){
+  const box=$('box');box.querySelectorAll('.chip').forEach(c=>c.remove());
+  ings.forEach((n,i)=>{
+    const c=el('span','chip',n);const x=el('button',null,'×');x.onclick=()=>{ings.splice(i,1);drawChips()};
+    c.append(x);box.insertBefore(c,$('inp'));
+  });
+}
+function addIng(v){
+  v=v.trim().toLowerCase().slice(0,40);
+  if(!v||ings.includes(v)||ings.length>=20)return;
+  ings.push(v);drawChips();
+}
+$('inp').addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===','){e.preventDefault();addIng($('inp').value);$('inp').value=''}
+  if(e.key==='Backspace'&&!$('inp').value&&ings.length){ings.pop();drawChips()}
+});
+$('inp').addEventListener('blur',()=>{addIng($('inp').value);$('inp').value=''});
+QUICK.forEach(q=>{const b=el('button',null,'+ '+q);b.onclick=()=>addIng(q);$('quick').append(b)});
+
+CHEFS.forEach(c=>{
+  const b=el('button','chefbtn'+(c.id===chef?' on':''));
+  b.append(el('div','e',c.e),el('b',null,c.n),el('small',null,c.d));
+  b.onclick=()=>{chef=c.id;document.querySelectorAll('.chefbtn').forEach(x=>x.classList.remove('on'));b.classList.add('on')};
+  $('chefs').append(b);
+});
+TWISTS.forEach(t=>{const o=el('option',null,t[1]);o.value=t[0];$('twist').append(o)});
+$('twist').onchange=()=>twist=$('twist').value;
+$('spin').onclick=()=>{
+  const pool=TWISTS.slice(1);let n=0;$('spin').disabled=true;
+  const iv=setInterval(()=>{
+    const t=pool[Math.floor(Math.random()*pool.length)];$('twist').value=t[0];twist=t[0];
+    if(++n>12){clearInterval(iv);$('spin').disabled=false}
+  },90);
+};
+(function daily(){
+  const t=TWISTS.slice(1)[Math.floor(Date.now()/86400000)%(TWISTS.length-1)];
+  const d=$('daily');d.append(el('span',null,''));
+  d.firstChild.append('Today\'s challenge: ',Object.assign(el('b',null,t[1]),{}),'  (+25 bonus XP)');
+  const b=el('button','btn','Accept');b.onclick=()=>{twist=t[0];$('twist').value=t[0];toast('Challenge accepted: '+t[1])};
+  d.append(b);window.DAILY=t[0];
+})();
+
+/* ---------- generate ---------- */
+const LOAD=['Opening the fridge...','Sniffing questionable leftovers...','Judging your life choices...','Sharpening knives...','Consulting the culinary council...'];
+$('go').onclick=async()=>{
+  addIng($('inp').value);$('inp').value='';
+  $('err').textContent='';
+  if(ings.length<2){$('err').textContent='Add at least 2 ingredients.';return}
+  const btn=$('go');btn.disabled=true;let k=0;btn.textContent=LOAD[0];
+  const iv=setInterval(()=>btn.textContent=LOAD[++k%LOAD.length],1400);
+  try{
+    const r=await fetch('/api/chef',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ingredients:ings,chef,twist})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Something went wrong.');
+    last=d;last._chef=chef;last._twist=twist;show(d);
+  }catch(e){$('err').textContent=e.message}
+  finally{clearInterval(iv);btn.disabled=false;btn.textContent='Judge my fridge'}
+};
+
+function show(d){
+  const c=CHEFS.find(x=>x.id===chef);
+  $('res').style.display='block';
+  $('chefName').textContent=c.e+' '+c.n+' says:';
+  $('roast').textContent='"'+d.fridgeRoast+'"';
+  $('scoreNum').textContent='0';$('ring').style.setProperty('--p',0);
+  let n=0;const iv=setInterval(()=>{n+=2;if(n>=d.fridgeScore){n=d.fridgeScore;clearInterval(iv)}$('scoreNum').textContent=n;$('ring').style.setProperty('--p',n)},18);
+  $('dishName').textContent=d.dishName;$('dishTag').textContent=d.tagline;
+  const m=$('meta');m.innerHTML='';[d.time,d.difficulty].forEach(x=>m.append(el('span','pill',x)));
+  if(twist){const t=TWISTS.find(x=>x[0]===twist);if(t)m.append(el('span','pill','Twist: '+t[1]))}
+  $('wild').textContent='Wildcard: '+d.wildcard;
+  const u=$('ing');u.innerHTML='';
+  d.ingredients.forEach(i=>{const li=el('li',i.have?'':'need',(i.amount?i.amount+' ':'')+i.name+(i.have?'':' (need)'));u.append(li)});
+  const s=$('steps');s.innerHTML='';
+  d.steps.forEach(st=>{
+    const li=el('li');li.append(el('div',null,st.text));
+    const bt=el('div','stepbtns');
+    const dn=el('button',null,'Done');dn.onclick=()=>li.classList.toggle('done');bt.append(dn);
+    if(st.seconds>0){const tb=el('button',null,'Start timer '+fmt(st.seconds));tb.onclick=()=>startTimer(tb,st.seconds);bt.append(tb)}
+    li.append(bt);s.append(li);
+  });
+  $('plating').textContent=d.plating;$('quote').textContent='"'+d.chefQuote+'"';
+  $('xBtn').href='https://x.com/intent/post?text='+encodeURIComponent('My fridge scored '+d.fridgeScore+'/100 and the chef turned it into "'+d.dishName+'". '+d.chefQuote+'\n\nTry yours: '+location.origin);
+  $('cookedBtn').disabled=false;$('cookedBtn').textContent='I cooked it! (+XP)';
+  $('res').scrollIntoView({behavior:'smooth',block:'start'});
+}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),500)}catch(e){}}
+function startTimer(btn,sec){
+  if(timer){clearInterval(timer.iv);timer.btn.textContent=timer.label}
+  let left=sec;const label=btn.textContent;
+  timer={btn,label,iv:setInterval(()=>{
+    left--;btn.textContent='⏱ '+fmt(Math.max(left,0));
+    if(left<=0){clearInterval(timer.iv);btn.textContent='Time is up!';beep();toast('Timer done!')}
+  },1000)};
+  btn.textContent='⏱ '+fmt(left);
+}
+
+/* ---------- XP ---------- */
+$('cookedBtn').onclick=()=>{
+  if(!last)return;
+  const p=load(),today=new Date().toISOString().slice(0,10);
+  const yest=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  let gain=50+Math.round(last.fridgeScore/2);
+  if(last._twist)gain+=15;
+  if(last._twist&&last._twist===window.DAILY)gain+=25;
+  const before=levelOf(p.xp);
+  p.xp+=gain;p.cooked+=1;
+  if(p.last!==today){p.streak=(p.last===yest)?p.streak+1:1;p.last=today}
+  const add=b=>{if(!p.badges.includes(b)){p.badges.push(b);toast('Badge unlocked: '+b)}};
+  if(p.cooked>=1)add('First Dish');
+  if(p.cooked>=5)add('5 Dishes');
+  if(p.streak>=3)add('3-Day Streak');
+  if(last.fridgeScore>=90)add('Stocked Pro');
+  if(last.fridgeScore<=30)add('Fridge of Shame');
+  save(p);drawPlayer();
+  $('cookedBtn').disabled=true;$('cookedBtn').textContent='+'+gain+' XP earned';
+  if(levelOf(p.xp)>before)toast('Level up! You are now '+LEVELS[levelOf(p.xp)][1]);
+  else toast('+'+gain+' XP');
+};
+
+/* ---------- share card ---------- */
+function wrap(ctx,text,x,y,maxW,lh){
+  const words=text.split(' ');let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){ctx.fillText(line,x,y);line=w;y+=lh}else line=t}
+  ctx.fillText(line,x,y);return y+lh;
+}
+$('cardBtn').onclick=()=>{
+  if(!last)return;
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,'#2a1608');g.addColorStop(1,'#0e0a08');x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  x.fillStyle='#ff6b35';x.font='bold 54px system-ui,sans-serif';x.fillText('FridgeChef',70,110);
+  const ch=CHEFS.find(q=>q.id===last._chef);
+  x.fillStyle='#9a8f84';x.font='34px system-ui,sans-serif';x.fillText(ch.e+' '+ch.n+' judged my fridge',70,175);
+  x.fillStyle='#ffc857';x.font='bold 300px system-ui,sans-serif';x.fillText(String(last.fridgeScore),70,520);
+  x.fillStyle='#9a8f84';x.font='bold 56px system-ui,sans-serif';x.fillText('/100',x.measureText(String(last.fridgeScore)).width+90,520);
+  x.fillStyle='#f4ede6';x.font='bold 72px system-ui,sans-serif';let y=wrap(x,last.dishName,70,680,940,86);
+  x.fillStyle='#9a8f84';x.font='italic 40px system-ui,sans-serif';y=wrap(x,'"'+last.chefQuote+'"',70,y+30,940,54);
+  x.fillStyle='#ff6b35';x.font='bold 38px system-ui,sans-serif';x.fillText('What does your fridge score?',70,1250);
+  x.fillStyle='#9a8f84';x.font='32px system-ui,sans-serif';x.fillText(location.host,70,1300);
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='fridge-score.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+};
+
+drawPlayer();
+</script>
+</body>
+</html>
