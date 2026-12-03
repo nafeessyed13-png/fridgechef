@@ -72,7 +72,12 @@ Rules: 4 to 7 steps, each under 220 characters; "seconds" is the wait/cook time 
         messages: [{ role: 'user', content: prompt }]
       })
     });
-    if (!r.ok) return res.status(502).json({ error: 'The kitchen is busy. Try again.' });
+    if (!r.ok) {
+      let detail = '';
+      try { const e = await r.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
+      console.error('Anthropic error', r.status, detail);
+      return res.status(502).json({ error: 'The kitchen is busy (AI error ' + r.status + '). ' + String(detail).slice(0, 160) });
+    }
     const data = await r.json();
     const raw = (data.content && data.content[0] && data.content[0].text) || '';
     const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
